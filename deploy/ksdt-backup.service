@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the KSDT PostgreSQL database
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# Runs as root, so this directory must be writable only by root.
+WorkingDirectory=/opt/ksdt-server
+ExecStart=/opt/ksdt-server/scripts/backup.sh

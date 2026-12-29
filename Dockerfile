@@ -1,11 +1,7 @@
-FROM ubuntu:24.04
 FROM node:22-alpine
+
 WORKDIR /app
-
-COPY . . 
-
-# WHAT PORT ARE WE WORKING WITH? SHOULD BE "EXPOSE ____"
-EXPOSE 
-
-# WHAT DIRECTORY IS OUR APP IN? 
-CMD [ "node", "___" ]
+COPY --chown=node:node services/health/server.js ./server.js
+USER node
+EXPOSE 8080
+CMD ["node", "server.js"]

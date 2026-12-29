@@ -1,17 +1,41 @@
+name: ksdt-dev
+
 services:
-  hello:
+  health:
     build: .
-  caddy:
-    #FILL THIS OUT. PORTS ARE "8080:8080"
-    image: 
-    restart: 
-    ports:
-      - "8080:8080"
+    command: ["node", "--watch", "server.js"]
+    init: true
     volumes:
-      - #ACCESS CADDYFILE FROM ROOT, AND SEND IT TO /etc/caddy/Caddyfile
-      - caddy_data:/data
-      - caddy_config:/config
-  
-volumes: 
-  caddy_data:
-  caddy_config:
+      - ./services/health/server.js:/app/server.js:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ksdt_dev
+      POSTGRES_USER: ksdt_dev
+      POSTGRES_PASSWORD: ksdt_local_only
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ksdt_dev -d ksdt_dev"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      health:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  postgres_data:
