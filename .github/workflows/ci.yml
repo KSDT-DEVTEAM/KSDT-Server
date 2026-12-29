@@ -24,6 +24,11 @@ jobs:
         run: |
           curl --fail --show-error --retry 8 --retry-delay 2 http://127.0.0.1:8080/health | grep -F '"status":"ok"'
           docker compose exec -T db pg_isready -U ksdt_dev -d ksdt_dev
+      - name: Check that a malformed path does not stop the service
+        run: |
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --path-as-is http://127.0.0.1:8080//)
+          test "$status" = 404
+          curl --fail --show-error http://127.0.0.1:8080/health
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color

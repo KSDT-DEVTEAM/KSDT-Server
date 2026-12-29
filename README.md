@@ -22,10 +22,10 @@ The example service reloads when `services/health/server.js` changes. `docker co
 
 ## Droplet
 
-The Droplet currently runs Caddy directly on the host. `compose.production.yaml` starts only the example health service and Postgres, keeping the app on loopback port 8080 and Postgres on the internal Docker network. Run it on the Droplet with a unique password in an untracked `.env`:
+The Droplet currently runs Caddy directly on the host. `compose.production.yaml` starts only the example health service and Postgres, keeping the app on loopback port 8080 and Postgres on the internal Docker network. Keep the Droplet checkout in `/opt/ksdt-server`, owned by root and not writable by other users, because the backup timer runs its script as root. From that directory, run as root with a unique password in an untracked `.env`:
 
 ```sh
-cp .env.example .env
+install -m 600 .env.example .env
 # Replace the placeholder password before starting the stack.
 docker compose -f compose.production.yaml up --build -d
 docker compose -f compose.production.yaml ps
