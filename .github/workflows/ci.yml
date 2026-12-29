@@ -1,0 +1,32 @@
+name: Server CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  server-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate configuration and JavaScript
+        run: |
+          docker compose config --quiet
+          KSDT_DB_PASSWORD=ci-placeholder docker compose -f compose.production.yaml config --quiet
+          node --check services/health/server.js
+      - name: Start local stack
+        run: docker compose up --build -d --wait
+      - name: Check Caddy, service, and database
+        run: |
+          curl --fail --show-error --retry 8 --retry-delay 2 http://127.0.0.1:8080/health | grep -F '"status":"ok"'
+          docker compose exec -T db pg_isready -U ksdt_dev -d ksdt_dev
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
