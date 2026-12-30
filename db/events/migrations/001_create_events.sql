@@ -1,0 +1,7 @@
+-- Creates the events table.
+--
+-- TODO: Columns for the event ID (unique), type, anonymous browser ID,
+--       time it happened, time we received it, and type-specific data.
+-- TODO: Add indexes once we know which queries we need.
+--
+-- After this has run in production, add a new numbered file instead of editing it.
