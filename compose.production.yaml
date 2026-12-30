@@ -37,5 +37,26 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Not a running service: scripts/backup.sh starts it after each dump.
+  offsite:
+    image: rclone/rclone:1.74
+    profiles: [backup]
+    entrypoint: ["/bin/sh", "/offsite.sh"]
+    environment:
+      RCLONE_CONFIG: /notfound
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_REGION: auto
+      # The key is limited to one bucket, so it may not check for or create buckets.
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+      RCLONE_CONFIG_R2_ENDPOINT: ${R2_ENDPOINT:-}
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+    volumes:
+      - ./scripts/offsite.sh:/offsite.sh:ro
+      - ${BACKUP_DIR:-/srv/ksdt-backups}:/backups:ro
+
 volumes:
   postgres_data:

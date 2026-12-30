@@ -32,6 +32,46 @@ docker compose -f compose.production.yaml ps
 curl --fail http://127.0.0.1:8080/health
 ```
 
-The host Caddyfile in `deploy/Caddyfile.api` serves `https://api.ksdtradio.org`. The health service responds at `https://api.ksdtradio.org/health`. Do not publish the database port. Set up an off-Droplet database backup and test a restore before storing production data.
+The host Caddyfile in `deploy/Caddyfile.api` serves `https://api.ksdtradio.org`. The health service responds at `https://api.ksdtradio.org/health`. Do not publish the database port. Set up off-server backups, described below, before storing production data.
 
-Run `scripts/backup.sh` as a Docker-authorized maintainer to create a PostgreSQL custom-format dump in `/srv/ksdt-backups` (or set `BACKUP_DIR`). The `deploy/ksdt-backup.service` and `.timer` units run that script nightly and retain seven days of dumps. That local dump is only the first step: arrange an automated copy outside the Droplet and perform a restore drill before production data is collected.
+## Backups
+
+The `deploy/ksdt-backup.service` and `.timer` units run `scripts/backup.sh` as root every night, shortly after 03:00 UTC. It:
+
+1. writes a PostgreSQL dump to `/srv/ksdt-backups` (or `BACKUP_DIR`) and keeps about seven days of them;
+2. uploads the dump to a private Cloudflare R2 bucket and deletes uploaded dumps older than 30 days;
+3. pings a monitor, only if the upload succeeded. The monitor emails when a ping does not arrive.
+
+Without R2 settings it only does step 1 and logs a warning.
+
+### Set up R2 and the monitor
+
+1. In Cloudflare R2, create a private bucket. Create an API token with **Object Read & Write** limited to that bucket.
+2. In Healthchecks.io, create a check with the cron schedule `0 3 * * *`, timezone UTC, and a one-hour grace time.
+3. On the Droplet, put the values in `/opt/ksdt-server/.env`, using the names in `.env.example`. Do not commit them or send them in chat.
+4. Run a backup now, and confirm that the log shows both the upload and the ping:
+
+```sh
+systemctl start ksdt-backup.service
+journalctl -u ksdt-backup.service -n 20 --no-pager
+```
+
+### Restore
+
+These steps also work on a new server. If the old one is lost, create a new R2 token, check out this repository, and fill in `.env` first. Replace `BUCKET` and `FILE`.
+
+```sh
+alias dc='docker compose -f compose.production.yaml'
+dc up -d --wait db
+dc run --rm -T --entrypoint rclone offsite lsl r2:BUCKET
+dc run --rm -T --entrypoint rclone offsite cat r2:BUCKET/FILE > restore.dump
+
+# Restore into a separate database first and check it.
+dc exec -T db createdb -U ksdt restore_check
+dc exec -T db pg_restore -U ksdt -d restore_check --exit-on-error < restore.dump
+dc exec db psql -U ksdt -d restore_check
+```
+
+On a new server, once the check looks right, run the same `pg_restore` with `-d ksdt`. Then drop `restore_check` and delete `restore.dump`.
+
+`scripts/test-backup.sh` tests all of this against a throwaway database and a fake S3 server. CI runs it on every pull request.

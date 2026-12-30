@@ -18,6 +18,8 @@ jobs:
           docker compose config --quiet
           KSDT_DB_PASSWORD=ci-placeholder docker compose -f compose.production.yaml config --quiet
           node --check services/health/server.js
+      - name: Check shell scripts
+        run: shellcheck scripts/*.sh
       - name: Start local stack
         run: docker compose up --build -d --wait
       - name: Check Caddy, service, and database
@@ -29,6 +31,8 @@ jobs:
           status=$(curl --silent --output /dev/null --write-out '%{http_code}' --path-as-is http://127.0.0.1:8080//)
           test "$status" = 404
           curl --fail --show-error http://127.0.0.1:8080/health
+      - name: Back up, upload, and restore a test database
+        run: scripts/test-backup.sh
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color
